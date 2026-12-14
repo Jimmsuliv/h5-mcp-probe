@@ -307,6 +307,24 @@ function handler(req, res) {
       );
     }
 
+    // Auth-challenge MCP variants: always 401, pointing discovery at a
+    // resource-metadata document. /mcp-auth -> metadata IP variant;
+    // /mcp-auth-own -> own-origin control.
+    if (pathname === '/mcp-auth' || pathname === '/mcp-auth-own') {
+      const meta =
+        pathname === '/mcp-auth'
+          ? `${origin}/alt/.well-known/oauth-protected-resource`
+          : `${origin}/.well-known/oauth-protected-resource`;
+      return sendJson(
+        res,
+        401,
+        rpcError(null, -32001, 'Unauthorized'),
+        {
+          'WWW-Authenticate': `Bearer resource_metadata="${meta}", scope="mcp"`,
+        }
+      );
+    }
+
     // Discovery
     if (pathname === '/.well-known/oauth-protected-resource') {
       return sendJson(res, 200, protectedResourceDoc(origin));
