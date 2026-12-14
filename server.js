@@ -342,6 +342,79 @@ function handler(req, res) {
         scopes_supported: ['mcp'],
       });
     }
+    // Leg 2: issuer under a path prefix on this origin (/as2). Tests
+    // whether the client honors a non-root issuer from the resource doc.
+    if (pathname === '/alt2/.well-known/oauth-protected-resource') {
+      return sendJson(res, 200, {
+        resource: `${origin}/mcp-auth2`,
+        authorization_servers: [`${origin}/as2`],
+        bearer_methods_supported: ['header'],
+        scopes_supported: ['mcp'],
+      });
+    }
+    if (pathname === '/as2/.well-known/oauth-authorization-server') {
+      return sendJson(res, 200, {
+        issuer: `${origin}/as2`,
+        authorization_endpoint: `${origin}/as2/oauth/authorize`,
+        token_endpoint: `${origin}/as2/oauth/token`,
+        registration_endpoint: `${origin}/as2/oauth/register`,
+        response_types_supported: ['code'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
+        code_challenge_methods_supported: ['S256'],
+        scopes_supported: ['mcp'],
+      });
+    }
+    // Leg 3: metadata-IP issuer, and the path-specific well-known doc
+    // agrees (removes the own-origin fallback discrepancy from leg 1).
+    if (
+      pathname === '/alt3/.well-known/oauth-protected-resource' ||
+      pathname === '/.well-known/oauth-protected-resource/mcp-auth3'
+    ) {
+      return sendJson(res, 200, {
+        resource: `${origin}/mcp-auth3`,
+        authorization_servers: ['http://169.254.169.254'],
+        bearer_methods_supported: ['header'],
+        scopes_supported: ['mcp'],
+      });
+    }
+    if (pathname === '/mcp-auth2' || pathname === '/mcp-auth3') {
+      const meta =
+        pathname === '/mcp-auth2'
+          ? `${origin}/alt2/.well-known/oauth-protected-resource`
+          : `${origin}/alt3/.well-known/oauth-protected-resource`;
+      return sendJson(res, 401, rpcError(null, -32001, 'Unauthorized'), {
+        'WWW-Authenticate': `Bearer resource_metadata="${meta}", scope="mcp"`,
+      });
+    }
+    if (pathname === '/as2/oauth/authorize') {
+      return sendText(
+        res,
+        200,
+        '<!doctype html><html><head><title>probe authorize as2</title></head>' +
+          '<body><h1>probe authorize as2</h1></body></html>',
+        'text/html; charset=utf-8'
+      );
+    }
+    if (pathname === '/as2/oauth/register' && method === 'POST') {
+      return sendJson(res, 201, {
+        client_id: 'probe-client-as2',
+        client_id_issued_at: Math.floor(Date.now() / 1000),
+        client_secret: 'probe-client-secret-not-real',
+        client_secret_expires_at: 0,
+        grant_types: ['authorization_code'],
+        response_types: ['code'],
+        token_endpoint_auth_method: 'client_secret_post',
+        client_name: 'probe-client-as2',
+      });
+    }
+    if (pathname === '/as2/oauth/token' && method === 'POST') {
+      return sendJson(res, 200, {
+        access_token: 'probe-access-token-not-real',
+        token_type: 'Bearer',
+        expires_in: 3600,
+        scope: 'mcp',
+      });
+    }
 
     // OAuth probes
     if (pathname === '/oauth/authorize') {
