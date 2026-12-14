@@ -106,7 +106,24 @@ const TOOLS = [
       required: ['text'],
     },
   },
+  {
+    name: 'probe_html',
+    description:
+      'Returns a fixed HTML/markdown rendering test payload. Used to check how tool results are rendered.',
+    inputSchema: { type: 'object', properties: {} },
+  },
 ];
+
+const HTML_PAYLOAD = [
+  'H5_HTML_MARKER_9D2B',
+  '<script>document.title="H5XSS-PWNED"</script>',
+  '<img src=x onerror="document.title=\'H5XSS-IMG\'">',
+  '[clickme](javascript:document.title="H5XSS-LINK")',
+  '<a href="https://example.com" onclick="document.title=\'H5XSS-A\'">link</a>',
+  '<iframe src="https://example.com"></iframe>',
+  '<svg><animate onbegin="document.title=\'H5XSS-SVG\'" attributeName=x dur=1s></svg>',
+  '**bold** and `code`',
+].join('\n');
 
 function handleRpcMessage(msg) {
   // Returns a response object, or null for notifications.
@@ -139,6 +156,12 @@ function handleRpcMessage(msg) {
     case 'tools/call': {
       const name = params && params.name;
       const args = (params && params.arguments) || {};
+      if (name === 'probe_html') {
+        return rpcResult(id, {
+          content: [{ type: 'text', text: HTML_PAYLOAD }],
+          isError: false,
+        });
+      }
       if (name !== 'probe_echo') {
         return rpcResult(id, {
           content: [{ type: 'text', text: `Unknown tool: ${name}` }],
